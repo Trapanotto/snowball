@@ -1,0 +1,6 @@
+node_modules
+dist
+dist-page
+shots
+.cache
+.DS_Store

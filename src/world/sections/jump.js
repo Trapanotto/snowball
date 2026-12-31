@@ -1,0 +1,75 @@
+// The big jump in front of the hut.
+import { Section } from '../section.js';
+import { kicker, island, drift } from '../features.js';
+import { smooth, lerp, clamp } from '../../core/math.js';
+import { markers } from './common.js';
+import { course, haze } from './forest.js';
+
+/** A kicker as a groomer builds it: a clean table whose edges break off steeply for an arm's length, so it stands out against the sky as a trapeze; on the left a broad flank that runs out far and catches the lamp light, on the right a shorter one. The flanks can be ridden, too */
+function ramp(o) {
+  const k = kicker(o), { u, q, w, L, H, curve = 0.62 } = o, lip = k.lip;
+  k.q0 = q - 1; k.add = (x, s) => { const t = clamp((s - q) / L), d = x - u, l = -d - w / 2, r = d - w / 2, top = H * ((1 - curve) * t + curve * t * t); const cut = 0.27 * smooth(0.25, 0.7, t), f = l > 0 ? clamp(1 - l / (6 + 3 * t)) ** 1.15 * (1 - cut * clamp(l / 0.9)) : r > 0 ? clamp(1 - r / (7 - 1.2 * t)) ** 1.1 * (1 - cut * clamp(r / 0.9)) : 1; /* the foot is wide and flat on both sides */ return (top * f + 0.12 * Math.exp(-(((l - 0.1) / 0.34) ** 2)) * smooth(0.12, 0.5, t)) * (1 - smooth(lip, lip + 0.45, s)); };
+  k.surf = (x, s, a) => { const d = x - u, m = smooth(-w / 2 - 8, -w / 2 - 5, d) * smooth(w / 2 + 5, w / 2 + 3, d) * smooth(q - 1, q + 2, s) * (1 - smooth(lip + 0.6, lip + 1.4, s)); a[0] = lerp(a[0], 0.08, m); a[1] = lerp(a[1], 0.03, m); a[2] = lerp(a[2], 0.02, m); }; return k;
+}
+const mix = (o, [a, b, c], k, m) => { for (let i = 0; i < 3; i++) o[i] = lerp(lerp(a[i], b[i], k), c[i], m); };
+// sky, snow in the shade and shaded side of the ball: at the edge of the forest, at the foot of the ramp, over the lip
+const DOME = [[2.4, 1.65, 1.36], [0.86, 0.74, 0.86], [1.4, 1.14, 1.2]], AMB = [[0.72, 0.84, 0.84], [0.39, 0.735, 0.88], [0.8, 0.88, 0.92]], BALL = [[0.54, 0.64, 0.7], [0.7, 0.83, 0.88], [0.86, 0.92, 1.0]];
+const EYE = [5, 0.68, 10, 2.04, 13, 1.62, 18, 1.38, 25, 1.25, 34, 1.2]; // first lap: the burst comes in the last shade of the trees, then the lit slope opens
+/** lamp light of the first lap. PLAN: how much of it reaches the snow along the way (metre, share): hardly any at the edge of the wood, most of it at the foot of the ramp. RIM: how much of it the ball gets. LAMPS: how strong it looks. Out of the dark wood the slope dazzles, then the eye gets used to it, and on the ramp it is nearly gone */
+const PLAN = [4.5, 0, 9, 0.26, 12.5, 0.3, 16, 0.36, 20, 0.46, 24, 0.54, 28, 0.9, 32, 1, 36, 0.98, 40, 0.68, 44, 0.52, 48, 0.15, 54, 0.09], RIM = [12, 0.13, 20, 0.12, 26, 0.32, 32, 0.6, 38, 0.95, 46, 0.95, 54, 0.6], LAMPS = [-50, 1, -10, 2, 8, 2, 11, 1.95, 15, 1.75, 19, 1.47, 23, 1.13, 27, 0.82, 31, 0.57, 35, 0.45, 38, 0.43, 46, 0.43, 56, 1]; // (below a share of 0.15 the ground would lose its shadows)
+/** the burst: a thin veil in streaks that drifts past on the right, slope and trees shine through it (fields: see the recipes in fx/powder.js) */
+const DOMES = { solid: false, radius: 0.7, spawnFlat: 0.8, dir: [0.75, 0.45, 0.1], speed: 4.2, lobes: 6, aim: 0.45, scatter: 0.7, life: [0.45, 1], drag: 2.2, sink: 1, size: [0.6, 1.8], density: 0.85, thin: 1.6, scale: 2, tiles: [8, 8], flat: 0.9, turb: 0.7, growth: 2.2, rough: 0.25, streak: 7 };
+/** the central jump before the hut: thumbs up on the way, a red boarder sails overhead */
+export class BigJump extends Section {
+  constructor(o = {}) { super({ name: 'schanze', length: o.film ? 54 : 118, width: o.film ? 10 : 14, slope: 0.17, right: o.film ? 36 : 19, left: 4, key: [-1, 0.27], ballLit: 0.2, wake: 0.6, tint: 0.55, flood: 0.46 /* below 0.3 the lamp would not turn to this side */, sat: 0.7, white: [1, 1.02, 0.92], dome: [...DOME[0]], amb: [...AMB[0]], ballAmb: [...BALL[0]], ...(o.film && { moon: 0, treeL: 32, treeR: 30, eye: 5, bend: () => 0 /* ramp and hut in one line; on the right the hillside rises steeply */ }), ballSide: [0.06, 0.18], ballFill: [0.3, 0.3, 0.3] /* the weak light from behind the camera would flatten the ball */, ...o }); }
+  plan(R) {
+    const film = this.film; this.k = ramp(film ? { u: 0, q: 29, w: 6, L: 17, H: 4.5, curve: 0.5 } : { u: 0, q: 43, w: 7.5, L: 20, H: 4.3, curve: 0.55 }); this.heap = { ...drift({ q: film ? 4 : 5, w: 12, h: 0.55 }), type: 'heap' }; /* not a `drift`: the game would blow it all over the sky */ this.burst = false; this.features.push(this.heap, this.k); this.line = () => 0; if (film) this.fixed = [[-2.9, 10, 'stand', 0.92], [4.9, 2, 'mature', 0.8], [-5.4, 8.6, 'stand', 0.9], [5, 10, 'mature', 0.78], [-8.6, 8, 'mature', 0.8], [8.2, 12, 'mature', 0.8]].map(([u, q, kind, scale]) => ({ u, q, kind, scale })); /* the last trees of the forest frame the way out */ // the first lap follows the film: the ramp is near, the hut right behind it
+    if (!film) { /* behind the landing a belt of young firs and rocks, wide open in the middle: whoever flies straight comes through */ const g = R.range(-1.6, 1.6), q = this.length - 13; this.fixed = []; this.rocks = []; for (const s of [-1, 1]) { this.rocks.push({ u: g + s * 5.2, q: q + R.range(-1, 1), kind: R.pick(['boulderB', 'boulderC']), yaw: R.range(0, 6), scale: R.range(0.7, 0.95) }); for (let a = 7.4; a < 15; a += R.range(1.9, 2.9)) this.fixed.push({ u: g + s * a, q: q + R.range(-1.8, 1.8), kind: 'young', scale: R.range(0.75, 1.25) }); } }
+    if (!film) this.features.push(island({ u: 6.5, q: 28, ru: 3, rq: 12, seed: 2 }), island({ u: -6.5, q: 28, ru: 3, rq: 12, seed: 6 }));
+  }
+  /** in the film the snow piles up to a steep bank on the right, behind it the forest climbs a hillside, and on the left the ground falls away: the skyline runs down from right to left */
+  height(u, q, x, s, h) { h = super.height(u, q, x, s, h); if (!this.film || (u < 5 && u > -14)) return h; const k = smooth(0, 13, q) * smooth(this.length, this.length - 18, q); return h + k * (u > 0 ? 3.9 * smooth(4.5, 15, u) * smooth(6, 40, q) + 46 * smooth(14, 150, u) ** 1.1 : -9 * smooth(14, 60, -u)); }
+  /** the edge of the forest (first lap) */
+  tree(u, q, x, s, w) { const d = super.tree(u, q, x, s, w); return !this.film ? d : q < 13 && Math.abs(u) > 8 + 0.3 * q ? Math.max(d, 0.95 * smooth(13, 7, q)) : u > 0 && q > 22 ? Math.max(d, 0.8 * smooth(15, 18, u + 2 * Math.sin(q / 5)) * smooth(22, 28, q)) /* the forest begins on the bank */ : d; }
+  treeSize(u, q, w, x, s) { return this.film && q < 8 ? 1 : super.treeSize(u, q, w, x, s) * (this.film ? 0.62 : 1); }
+  treeKind(u, q, r, w, kinds) { return this.film && q < 8 ? (Math.abs(u) < 7 && r() < 0.6 ? r.pick(kinds.stand) : r.pick(kinds.mature)) : super.treeKind(u, q, r, w, kinds); }
+  /** well kept on the way up, cut to pieces by hundreds of landings behind the lip */
+  surface(u, q, x, s, w, o) { super.surface(u, q, x, s, this.film ? 12 : w, o); const k = smooth(this.k.lip + 1, this.k.lip + 7, q); o[0] *= 0.25 * (1 - k); o[1] = lerp(o[1] * 0.35, Math.max(o[1], 0.85), k); o[2] *= lerp(0.25, 1, k); /* firm and smooth: the ball leaves hardly a trace, and in the low light every trace is a dark line */ }
+  /** the lamps stand on the left. In the shade of the ramp only the hut is bright */
+  light(u, q, x, s, w, o) { const l = this.k.lip; super.light(u, q, x, s, 14, o); o[0] *= (this.film ? course(PLAN, q) : lerp(lerp(1.15, 0.5, smooth(l - 32, l - 20, q)), 0.72, smooth(l - 26, l - 14, q)) * lerp(1, 0.14, smooth(l - 11, l + 1, q))) * lerp(0.06, 1, smooth(17, 3, u + 1.5 * Math.sin(q / 19)) /* it reaches past the ball: only so its long blue shadow lies across the right half */); o[1] = this.film ? lerp(0.26, 0.66, smooth(l - 4, l - 24, q)) : lerp(0.04, 0.5, smooth(l - 10, l - 30, q)); }
+  update(dt, W, ball, q) {
+    const l = this.k.lip, f = l / 63, k = this.film ? smooth(5, 24, q) : smooth(10, 34, q), e = smooth(10 * f, 34 * f, q), m = smooth(l - 18, l - 4, q);
+    this.wake = lerp(0.2, 0.08, smooth(2, 5, q)) + 0.2 * smooth(l + 5, l + 12, q); /* the ball stands clear on the groomed ramp */ this.exposure = this.film ? course(EYE, q) : lerp(2.15, 1.16, k); this.sat = lerp(0.66, 0.95, k); this.ballLit = lerp(0.2, 2.2, smooth(l - 26, l - 13, q)) * lerp(1, 9, smooth(l - 14, l + 2, q)); /* on the ramp the last lamp light catches its left rim, and that stays in the air, where the snow gets none any more */ mix(this.dome, DOME, smooth(10 * f, 24 * f, q), m); mix(this.amb, AMB, e, m); mix(this.ballAmb, BALL, this.film ? smooth(-8, 16, q) : e, m); /* in the film it comes out of the dark wood and needs all the way to brighten */
+    const K = this.film && q > -50 && q < 60 ? course(LAMPS, q) : 1; if (this.film && q > -50 && q < 60 && W.keyFade === 1) W.ctx.atmo.u.keyIntensity.value = W.key0 * K; /* (a new run sets the lamps back: World.setKey) */ if (this.film) this.ballLit = course(RIM, q) / (K * Math.max(0.12, course(PLAN, q)));
+    if (q > 0 && q < this.length + 59) haze.set(W, (this.film ? lerp(0.85, 0.5, smooth(0, 14, q)) : 0.6 * smooth(0, 30, q)) * (1 - smooth(l - 2, l + 15, q))); if (!this.burst && q > this.heap.q + 0.6) { this.burst = true; if (q < this.heap.q + 4) this._burst(W, ball); }
+    const lake = W.A.lake?.group; if (lake && this.next === 'huette' && q > -90) lake.visible = q > this.length + 41; // seen from up here the ice behind the hut looks like a dark disc. Up to the door nobody misses it
+  }
+  /** through the drift at the edge of the forest: a veil of powder blows up beside the ball and is gone a second later */
+  _burst(W, ball) {
+    const G = W.game, p = ball.pos, k = smooth(0.14, 0.7, ball.r), film = this.film; if (!G) return; const at = (x, y, z) => [p.x + x * lerp(0.4, 1, k), p.y + y * k, p.z + z];
+    if (!film) G.fx('burst', { pos: at(1.6, 0, -1.2), dir: [0.6, 0.5, -0.5], speed: lerp(3, 4, k), amount: lerp(0.35, 0.55, k), radius: lerp(0.35, 0.8, k), kind: 'snow' }); const F = W.A.fx, v = ball.vel; if (F?.puffs) { F.light.carry.value = Math.max(F.light.carry.value, film ? 0.3 : 0.5); /* the lamps of the slope already reach the cloud, the snow under it still lies in the shade of the wood */ if (k > 0.2) F.puffs.emit('burst', 80 * k, { ...DOMES, radius: DOMES.radius * k, p0: at(1.9, -0.2, -1), vel: [v.x * 0.5 + 1.6, 0, v.z * 0.7], size: DOMES.size.map(s => s * k), ground: F.base }); } G.cam.shake(0.1 + 0.2 * k); G.audio.hit('land', 0.4 + 0.4 * k);
+  }
+  /** First just high enough to see the hut's roof over the lip. On the ramp the camera then sinks to the height of the lip: that becomes the horizon and hides everything that comes, and the ball rolls up into the sky. The camera's own idea of the slope lags behind on such a short ramp, so height and view are worked out here and only the difference is asked for */
+  shot(q, ball, o) {
+    const k = this.k, l = k.lip, T = this.W?.terrain, C = this.W?.game?.cam; o.rise = q > l + 10 ? 0.2 : 0.07; if (!T || !C || q < l - 17 || q > l + 9) return;
+    const P = ball.pos, r = C.r, small = 1 - smooth(0.12, 0.46, r), on = smooth(0.35, 0.8, k.add(P.x - this.W.xAt(-P.z, 0), l - 0.1) / k.H), air = ball.grounded ? 0 : ball.air, up = air > 0.1 && ball.launch > 1.5 ? smooth(0, 0.14, air) * (1 - smooth(0.75, 1.35, air)) : 0, m = on * smooth(l - 16, l - 11, q) * (1 - smooth(0, 0.4, air)); if (m <= 0) return;
+    const e = q + 2 - l /* its spring needs that long */, y = T.height(P.x, this.s0 + l - 0.05) + lerp(0.5, 0.05, smooth(-14, -5, e)) - (C.vy * (1 - up)) / (air > 0.1 ? 4.5 + 8 * up : 7) /* it is carried along with the ball */, D = 1.4 + r * 3.75 + small * 2.3, half = (C.fov * Math.PI) / 360, t = Math.tan(half), see = lerp(0.478, 0.41, smooth(-9, 1.5, q - l)); // height of the ball in the picture
+    const rise = Math.asin(clamp((y - P.y) / D, -0.4, 0.5)) - C.slope - 0.12 * smooth(0.45, 0.95, r) - small * 0.13 + 0.25 * up, tilt = Math.atan2(P.y - C.pos.y, Math.max(1, C.pos.z - P.z)) - Math.atan((0.5 - see) * 2 * t) + C.slope + Math.atan(0.21 * t) - 0.1 * up + (ball.vel.y / D / 9) * smooth(-10, -4, e) /* the view follows a rising ball too late */;
+    o.rise = lerp(o.rise, rise, m); o.tilt = lerp(o.tilt, tilt, m); o.rate = lerp(3.4, 40, smooth(0, 0.3, m));
+  }
+  spawn(W, R) {
+    const { q, lip } = this.k, film = this.film; this.W = W;
+    this.at(24, () => { const a = W.human('boarderYellow', 1); if (!a) return; const n = W.npcs.rider(a, { u: 2.75, line: film ? s => 1.12 + 0.28 * Math.max(0, s - this.s0 - 16) : null, s: this.s0 + (film ? 13.6 : 7), speed: film ? 2.6 : 6, amp: film ? 0.06 : 0.3, wave: 7, clip: a.clips.thumbsUp ? 'thumbsUp' : 'ride', release: W.freeHuman, start: 23, hold: true, flip: true, end: film ? Infinity : this.s0 + 58 }); /* right beside the ball half a second after the drift, as in the film */ n.sticky = 0.95; });
+    this.at(lip - 15, () => this._over(W, film)); if (!film) for (const r of this.rocks) this.at(r.q, () => W.prop('rocks', r.kind, r.u, r.q, this, { yaw: r.yaw, scale: r.scale, sink: 0.16 }));
+    this.at(37, () => W.prop('piste', 'floodPole', film ? -17 : -this.width - 2, film ? 49 : 37, this, { yaw: -Math.PI / 2, keep: 12, scale: film ? 0.62 : 1, sink: film ? 0.8 : 0 }), 460); if (!film) markers(this, W, 8, this.length - 30, 19);
+    { const k = film ? 11.5 : 4; this.at(lip + k, () => W.prop('village', 'kiosk', film ? -14 : -16, lip + k, this, { yaw: 0.75, keep: 10 }), 460); } // a lit shed left of the ramp, the second warm point beside the hut
+  }
+  /** the red boarder: comes over from the right, pops off the ramp before it ends, and the ball rolls under him. His speed follows the ball's, so this works for a slow ball and for a fast one */
+  _over(W, film) {
+    const a = W.human('boarderRed', 2); if (!a) return; const k = { ...this.k, lip: this.k.lip - 3.6 }, u = film ? 1.35 : 1.6, left = film ? 1.8 : 0.9 /* so far he drifts over the ball in the air */, s1 = this.s0 + k.lip, n = W.npcs.jumper(a, { sec: this, k, u, v: 12, trick: 'airSpread', release: W.freeHuman, turn: 1.5, lead: 0.3, after: 0, run: 12, end: this.s1 - (film ? 4 : 22) }), ride = n.update; a.play('cruise', { fade: 0 }); a.face = -1; /* rides to the left with the chest to the nose and only has to open up towards the camera in the air */
+    n.update = (m, dt, ball) => {
+      const v = Math.max(8, -ball.vel.z), t = (s1 + ball.pos.z - 1.8) / v /* he has to be in the air when the ball is this near */, far = s1 - m.s, w = 0.95 * Math.max(0, ball.r - 0.72) /* a big ball would hide him */; if (m.stage === 0 && m.go) m.v = clamp(far / Math.max(0.12, t), v - 6, 20) * smooth(-0.1, 0.5, m.pace = (m.pace || 0) + dt);
+      ride(m, dt, ball); if (m.stage === 0) { const c = smooth(0, 6, m.v); m.x += (film ? 3 : 4.4) * smooth(-3, 15, far) + w; W.npcs.onGround(m); m.yaw = lerp(0.95, 1.2, smooth(0, 6, far)) * c; a.p.lean = -0.35 * c; a.p.crouch = Math.max(a.p.crouch, 0.35); } else if (m.stage === 1) { if (!m.fly) { m.fly = true; m.vs = Math.max(8, v - 5.4); m.vy = lerp(8.2, 9.6, smooth(0.8, 1.2, ball.r)) /* his board just clears the ball */; m.T = 2 * m.vy / 9.8 + 0.28; } m.x += lerp(0.33, -left, smooth(0, 1.2, m.air)) + w; } else if (!m.down) { m.down = true; m.uu += w - left; m.x += w - left; }
+    };
+  }
+}

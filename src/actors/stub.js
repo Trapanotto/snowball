@@ -1,0 +1,15 @@
+// Placeholder people made of capsules: lets gameplay run before the sculpted actors exist. Also a minimal example of how to use Rig/Actor.
+import * as THREE from 'three/webgpu';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Rig, Actor } from './rig.js'; import { HUMAN } from './human/spec.js';
+export function stubHuman(color = 0xff5a10) {
+  const rig = new Rig(HUMAN), parts = []; const seg = (a, b, r, bone) => { const A = rig.at[rig.index[a]] ?? a, B = Array.isArray(b) ? new THREE.Vector3(...b) : rig.at[rig.index[b]]; const L = A.distanceTo(B); const g = new THREE.CapsuleGeometry(r, L, 5, 10); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize())); g.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2); const n = g.attributes.position.count, i = rig.index[bone || a]; g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(n * 4).map((_, k) => (k % 4 ? 0 : i)), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array(n * 4).map((_, k) => (k % 4 ? 0 : 1)), 4)); parts.push(g); };
+  seg('hips', 'spine', 0.15); seg('spine', 'chest', 0.15); seg('chest', 'neck', 0.17); seg('head', [0, 1.66, 0], 0.11); for (const s of 'LR') { seg('upperArm' + s, 'lowerArm' + s, 0.06); seg('lowerArm' + s, 'hand' + s, 0.05); seg('upperLeg' + s, 'lowerLeg' + s, 0.085); seg('lowerLeg' + s, 'foot' + s, 0.065); seg('foot' + s, [s === 'R' ? 0.13 : -0.13, 0.05, -0.16], 0.05); }
+  const geometry = mergeGeometries(parts), material = new THREE.MeshStandardNodeMaterial({ color, roughness: 0.6 });
+  return new Actor(rig, { name: 'stub', lods: [{ geometry, material }], clips: {
+    stand: { dur: 4, loop: true, fn: (P, t) => { P.root(0, -0.01 + Math.sin(t * 1.57) * 0.004, 0); for (const [s, k] of [['L', -1], ['R', 1]]) { P.r('upperArm' + s, 0, 0, -0.6 * k); } } },
+    ride: { dur: 2, loop: true, fn: (P, t, a) => { const c = 0.24 + 0.03 * Math.sin(t * 3.14); P.root(0, -c, 0.02, 0.1, -1.2, 0).r('chest', 0.25, 0.5, 0); P.ik('legL', [0.02, 0.1, -0.28], [-1, 0, -0.4]).ik('legR', [0.02, 0.1, 0.28], [-1, 0, 0.4]); P.orient('footL', 0, 1.3, 0).orient('footR', 0, 1.7, 0); P.r('upperArmL', 0, 0, 0.3).r('upperArmR', 0, 0, -0.3); } },
+    walk: { dur: 1.1, loop: true, fn: (P, t) => { const w = (t / 1.1) * Math.PI * 2; P.root(0, -0.03 + 0.02 * Math.cos(w * 2), 0, -0.05, 0.08 * Math.sin(w), 0); for (const [s, k, o] of [['L', -1, 0], ['R', 1, Math.PI]]) { const f = w + o; P.ik('leg' + s, [0.1 * k, 0.1 + Math.max(0, Math.sin(f)) * 0.14, Math.cos(f) * 0.32]); P.orient('foot' + s, Math.sin(f) * 0.4, 0, 0); P.r('upperArm' + s, Math.cos(f) * -0.5, 0, -0.62 * k).r('lowerArm' + s, 0.35, 0, 0); } } },
+    stuck: { dur: 0.8, loop: true, fn: (P, t) => { const w = t * 7.85; P.root(0, 0, 0, 0.15, 0, 0); for (const [s, k, o] of [['L', -1, 0], ['R', 1, 1.9]]) { P.r('upperArm' + s, Math.sin(w + o) * 0.9, 0, 1.0 * k + 0.4 * Math.cos(w + o)).r('upperLeg' + s, 0.5 * Math.sin(w * 1.1 + o + 1), 0, 0.35 * k); } } },
+  } });
+}
