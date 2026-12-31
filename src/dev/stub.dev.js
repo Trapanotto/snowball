@@ -1,2 +1,0 @@
-import { stubHuman } from '../actors/stub.js';
-export async function setup(ctx) { const L = ['stand', 'ride', 'walk', 'walk'].map((c, i) => { const a = stubHuman([0xff5a10, 0xd8e020, 0x2050a0, 0x902020][i]); a.root.position.set((i - 1.5) * 1.3, ctx.groundAt((i - 1.5) * 1.3, 0), 0); a.root.rotation.y = i === 3 ? 0 : Math.PI * 0.75; a.play(c, { phase: i * 0.3 }); ctx.scene.add(a.root); return a; }); return { cams: { default: { pos: [0, 1.5, 4.6], look: [0, 0.9, 0], fov: 50 } }, update: dt => L.forEach(a => a.update(dt, ctx.camera)) }; }

@@ -1,0 +1,22 @@
+// Prüft die gebaute Fassung (dist) in Edge: startet, sammelt Fehler, macht Bilder nach .cache/shots.
+// node tools/test.mjs [q=3] [size=1280x720] [at=0,700,1500] [mode=play|title] [out=name] [real=Sekunden: Echtzeit messen]
+import puppeteer from 'puppeteer-core'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+const o = Object.fromEntries(process.argv.slice(2).map(a => a.split('='))), [w, h] = (o.size || '1280x720').split('x').map(Number), touch = o.touch === '1', name = o.out || 'q' + (o.q ?? 'auto');
+const root = path.resolve(import.meta.dirname, '..'), dir = path.join(root, '.cache/shots'); fs.mkdirSync(dir, { recursive: true });
+const srv = http.createServer((q, r) => { r.setHeader('content-type', 'text/html; charset=utf-8'); r.end(fs.readFileSync(path.join(root, 'dist/index.html'))); }); await new Promise(r => srv.listen(0, '127.0.0.1', r));
+const url = o.url || `http://127.0.0.1:${srv.address().port}/`, kill = setTimeout(() => { console.log('ZEITLIMIT'); process.exit(3); }, 75000);
+const b = await puppeteer.launch({ executablePath: '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--no-first-run', ...(o.args ? o.args.split(' ') : [])] });
+let bad = 0; try {
+  const p = await b.newPage(); p.on('console', m => { if (['error', 'warn'].includes(m.type())) { bad++; console.log('[' + m.type() + ']', m.text().slice(0, 900)); } }); p.on('pageerror', e => { bad++; console.log('[Fehler]', (e.stack || e.message).slice(0, 900)); });
+  await p.setViewport({ width: w, height: h, deviceScaleFactor: +(o.dpr || 1), isMobile: touch, hasTouch: touch }); await p.goto(url + '?test' + (o.q !== undefined ? '&q=' + o.q : ''));
+  await p.waitForFunction('window.__t', { timeout: 30000, polling: 50 }); console.log('Start', Math.round(await p.evaluate('window.__t')), 'ms, Stufe', await p.evaluate('__g.Q.tier'), await p.evaluate("(()=>{const g=__g.ren.gl,e=g.getExtension('WEBGL_debug_renderer_info');return g.getParameter(e.UNMASKED_RENDERER_WEBGL)})()"));
+  console.log('Phasen: Programm bereit, Shader fertig, Modelle fertig', JSON.stringify(await p.evaluate('window.__p')));
+  if (o.bot) { const r = await p.evaluate(`(${fs.readFileSync(path.join(root, 'tools/bot.js'), 'utf8').replace(/^\/\/.*$/gm, '').trim().replace(/;$/, '')})([${o.bot}])`); console.log(r.ms, 'ms'); r.out.forEach(x => console.log(JSON.stringify(x))); }
+  if (o.eval) console.log(JSON.stringify(await p.evaluate(o.eval)));
+  if (o.real) { await p.evaluate(() => { __g.act(); __g.game.auto = 2; }); const r = await p.evaluate(s => new Promise(f => { const a = []; let l = performance.now(), t0 = l; const k = n => { a.push(n - l); l = n; n - t0 > s * 1000 ? f(a) : requestAnimationFrame(k); }; requestAnimationFrame(k); }), +o.real); r.sort((x, y) => x - y); console.log('Bilder/s', (1000 / (r.reduce((a, b) => a + b) / r.length)).toFixed(1), 'Median', r[r.length >> 1].toFixed(1), '99%', r[r.length * .99 | 0].toFixed(1), 'max', r.at(-1).toFixed(1), JSON.stringify(await p.evaluate(() => ({ tier: __g.Q.tier, scale: __g.Q.scale, w: __g.ren.w, h: __g.ren.h, dist: __g.game.dist | 0, mode: __g.game.mode })))); }
+  else if (o.at) for (const at of o.at.split(',').map(Number)) {
+    // Zeitraffer: Spiel ohne Zeichnen bis zur gewünschten Strecke rechnen (unverwundbarer Ball)
+    const r = await p.evaluate((at, mode, zone) => { const g = __g.game; if (mode !== 'title' && g.mode === 'title') __g.act(); g.auto = 2; __g.pause(true); let n = 0; if (zone) { g.w.only = zone; g.w.left = 0; } while (g.b.s < at && n++ < 60000) { g.b.inv = 9; g.update(1 / 60); g.a.update = () => {}; } for (let i = 0; i < 20; i++) g.update(1 / 60); g.b.inv = 0; document.documentElement.dataset.m = g.mode; g.draw(); return { s: g.b.s | 0, r: +g.b.r.toFixed(2), zone: g.w.zone.id, ents: g.w.ents.length, decor: g.w.decor.length, tris: Object.values(__g.ren.models).reduce((a, m) => a + m.n / 3 * m.count, 0), mode: g.mode }; }, at, o.mode || 'play', o.zone || '');
+    await p.evaluate(() => new Promise(f => { const g = __g.ren.gl; __g.game.draw(); requestAnimationFrame(() => { __g.game.draw(); f(g.getError()); }); })); const f = path.join(dir, `${name}_${at}.jpg`); await p.screenshot({ path: f, type: 'jpeg', quality: 88 }); console.log(JSON.stringify(r), f);
+  }
+} catch (e) { bad++; console.log('FEHLER', e.message.slice(0, 500)); } clearTimeout(kill); await b.close(); srv.close(); process.exit(bad ? 1 : 0);

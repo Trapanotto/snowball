@@ -4,3 +4,4 @@ dist-page
 shots
 .cache
 .DS_Store
+.claude/launch.json
