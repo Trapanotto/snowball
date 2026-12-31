@@ -5,7 +5,7 @@ import { rnd, pick, clamp, qAxis, qMul, mix } from './math.js';
 export const KIND = {
   tree: { thr: 1.75, r: .75, h: 9, dmg: .6 }, rock: { thr: 1.15, r: .8, h: .9, dmg: .66 }, fence: { thr: .62, r: .1, hl: 1.75, h: 1.05, dmg: .78 }, log: { thr: .85, r: .3, hl: 1.85, h: .72, dmg: .72 },
   snowman: { thr: .5, r: .62, h: 2.3, dmg: .82 }, skier: { thr: .45, r: .45, h: 1.7, dmg: .85 }, bear: { thr: 1.15, r: .85, h: 1.6, dmg: .66 }, groomer: { thr: 2.1, r: 1.3, hl: 1.7, h: 2.6, dmg: .55 },
-  lantern: { thr: .55, r: .16, h: 3.4, dmg: .82 }, gate: { thr: 0, r: .1, hl: .6, h: 1.6, dmg: 1 }, hut: { thr: 99, r: 3.4, hl: 3.2, h: 7, dmg: .5 }, ramp: {}, pylon: { thr: 99, r: .5, h: 9, dmg: .6 },
+  lantern: { thr: .55, r: .16, h: 3.4, dmg: .82 }, gate: { thr: 0, r: .1, hl: .6, h: 1.6, dmg: 1 }, hut: { thr: 99, r: 2.6, hl: 1.9, h: 7, dmg: .5 }, ramp: {}, pylon: { thr: 99, r: .5, h: 9, dmg: .6 },
 };
 export const TINTS = [[1, .5, .42], [.36, .72, 1], [1, .84, .3], [.5, .95, .6], [1, .55, .85], [.95, .95, 1]];
 const ID = [0, 0, 0, 1];
@@ -29,6 +29,7 @@ export class World {
     const used = [], spot = (cr = 1) => { for (let i = 0; i < 12; i++) { const u = rnd(-8.3, 8.3); if (Math.abs(u - lane) > free + cr && used.every(v => Math.abs(v[0] - u) > v[1] + cr)) { used.push([u, cr]); return u; } } return null; };
     const some = (n, cr, f) => { for (let i = 0; i < n; i++) { const u = spot(cr), d = rnd(-2.5, 2.5); if (u !== null) f(s + d, u); } }, many = Math.random() < dif ? 1 : 0, R = Math.random();
     const skier = () => some(1, .8, (s, u) => { const sp = rnd(5, 9); this.put('skier', s + 6, u, { vs: sp, weave: rnd(1, 2), u0: u, t: pick(TINTS) }); });
+    if (Math.random() < .3) this.rock(s + rnd(-4, 4), (lane > 0 ? -1 : 1) * 8.4, rnd(.5, .8)); // auch der Rand ist nicht umsonst
     if (Math.random() < .5) this.mound(s + rnd(-6, 6) - gap * .4, clamp(lane + rnd(-3.4, 3.4), -7.6, 7.6), rnd(1.5, 2.5), rnd(.4, .75));
     if (z === 'piste') {
       if (R < .4) { const i = this.gateN++ % 2; for (const g of [-1, 1]) this.put('gate', s, lane + g * 2.35, { t: i ? [.25, .5, 1] : [1, .22, .2], gate: g > 0 ? { u: lane, i } : null, q: qAxis(0, 1, 0, yawAt(s)) }); some(many, .8, (s, u) => this.tree(s, u, rnd(.22, .34))); }
@@ -57,7 +58,7 @@ export class World {
       if (this.left <= 0) {
         const ids = ['piste', 'wald', 'park', 'dorf', 'see', 'gipfel']; let i; do i = Math.random() * 6 | 0; while (i === this.last); if (this.last < 0) i = 0; this.last = i; const id = this.only || ids[i];
         this.zone = { id }; this.left = rnd(170, 300);
-        if (id === 'dorf') { const n = Math.floor(this.left / 30); for (let k = 0; k < n; k++) { const g = k % 2 ? 1 : -1, s = this.next + 14 + k * 30 + rnd(-4, 4), u = g * rnd(15, 18.5), x = center(s) + u, y = Math.min(height(x - 3, s - 3), height(x + 3, s - 3), height(x, s + 4)) - .2;
+        if (id === 'dorf') { const n = Math.floor(this.left / 30); for (let k = 0; k < n; k++) { const g = k % 2 ? 1 : -1, s = this.next + 14 + k * 30 + rnd(-4, 4), u = g * rnd(16, 19), x = center(s) + u, y = Math.min(height(x - 3, s - 3), height(x + 3, s - 3), height(x, s + 4)) - .2;
           this.put('hut', s, u, { y, q: qAxis(0, 1, 0, yawAt(s) - g * rnd(.35, .8)), house: g }); } }
         if (id === 'piste' || id === 'gipfel') this.liftLine(this.next, this.next + this.left);
         this.lampS = this.next;
@@ -91,6 +92,6 @@ export class World {
   }
   laneAt(s) { const l = this.lane; for (let i = 0; i < l.length; i++) if (l[i].s > s) return l[i]; return null; }
   /** Platz schaffen, z. B. beim Neustart. */
-  clear(a, b) { for (const e of this.ents) if (!e.deco && e.s > a && e.s < b && !['hut', 'lantern', 'pylon'].includes(e.k)) e.fade = 1; }
+  clear(a, b) { for (const e of this.ents) if (!e.deco && e.s > a && (e.s < b || e.k === 'skier' && e.s < a + 160) && !['hut', 'lantern', 'pylon'].includes(e.k)) e.fade = 1; }
 }
 export { SLOPE, W };

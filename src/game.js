@@ -1,6 +1,6 @@
 // Spielregeln, Bewegung, Kamera und Effekte.
 import { World, KIND } from './world.js';
-import { center, height, W, SLOPE } from './terrain.js';
+import { center, height, W, EDGE, SLOPE } from './terrain.js';
 import { palette } from './sky.js';
 import { clamp, mix, smooth, rnd, pick, qAxis, qMul, qNorm, qRot, norm } from './math.js';
 export const R0 = .42, RMIN = .23, RMAX = 2.5;
@@ -21,11 +21,11 @@ export class Game {
   begin() {
     const b = this.b, c = this.c, first = this.mode === 'title'; this.mode = 'play'; this.w.clear(b.s - 5, b.s + 55); this.dist = 0; this.bonus = 0; this.over = 0; this.stick.length = 0; this.want = false; this.buf = 0;
     if (!first || b.dead) { b.s = c.s + 1.5; b.x = c.x; b.y = c.y - .3; b.vx = 0; } else b.y += .02;
-    b.r = R0; b.v = first ? 15 : 19; b.vy = first ? 4 : 2; b.ground = false; b.inv = 1.2; b.dead = false; this.start = b.s; this.tu = clamp(b.x - center(b.s), -6, 6); this.row = Math.floor(b.s * 8);
+    b.r = R0; b.v = first ? 15 : 19; b.vy = first ? 4 : 2; b.ground = false; b.inv = 1.2; b.dead = false; this.start = b.s; this.tu = clamp(b.x - center(b.s), -6, 6); this.row = Math.floor(b.s * 8); this.tf = this.tx = undefined;
     this.w.next = Math.max(this.w.next, b.s + 60); this.powder(b.x, b.y, b.s, 14, .5, 3); this.a.jump();
   }
   jump() { this.buf = .14; }
-  steer(u) { this.tu = clamp(u, -W - 1.5, W + 1.5); }
+  steer(u) { this.tu = clamp(u, -EDGE, EDGE); }
 
   // ---------- Teilchen ----------
   emit(x, y, s, vx, vy, vs, life, size, kind, alpha = 1) { const p = this.p, max = Math.min(this.N, this.r.q?.parts || 200), i = this.pi = (this.pi + 1) % max; p.x[i] = x; p.y[i] = y; p.s[i] = s; p.vx[i] = vx; p.vy[i] = vy; p.vs[i] = vs; p.l[i] = p.m[i] = life; p.z[i] = size; p.k[i] = kind; p.a[i] = alpha; p.rot[i] = rnd(6.28); }
@@ -50,7 +50,7 @@ export class Game {
     const loss = b.r; if (play) b.r *= KIND[e.k].dmg; const f = loss - b.r;
     this.powder(b.x, b.y + b.r, b.s + b.r, 26, .55 + b.r * .5, 5.5); this.chunks(b.x, b.y + b.r, b.s, 8 + f * 22, .3 + loss * .5, 5);
     if (living || e.k === 'snowman' || e.k === 'fence' || e.k === 'lantern') this.toss(e, side); else if (e.k === 'tree') { e.shake = 1; this.powder(e.x, e.y + e.h * .5, e.s, 12, .7, 2); }
-    b.v *= e.k === 'hut' || e.k === 'groomer' ? .35 : .55; b.vx = -side * (5 + b.v * .15); this.tu = clamp(b.x - center(b.s) - side * (e.r + b.r + 1), -W, W); b.vy = Math.max(b.vy, 4); b.ground = false; b.inv = 1.05;
+    b.v *= e.k === 'hut' || e.k === 'groomer' ? .35 : .55; b.vx = -side * (5 + b.v * .15); this.tu = clamp(b.x - center(b.s) - side * (e.r + b.r + 1), -EDGE, EDGE); b.vy = Math.max(b.vy, 4); b.ground = false; b.inv = 1.05;
     this.shake = .7; this.hitT = 1; if (play) this.slow = .09; this.a.hit(1); this.ui.buzz(45); if (play && b.r < RMIN) this.die();
   }
   die() { const b = this.b; this.mode = 'over'; b.dead = true; this.over = 0; this.powder(b.x, b.y + .3, b.s, 60, .8, 7); this.chunks(b.x, b.y + .3, b.s, 26, .5, 7); b.r = 0; for (const e of this.stick) this.toss(e, 1); this.stick.length = 0; this.a.hit(1.2); this.ui.over(this.dist); }
@@ -60,10 +60,10 @@ export class Game {
 
   step(h) {
     const b = this.b, w = this.w, play = this.mode === 'play', c0 = center(b.s), u = b.x - c0;
-    if (b.dead) { b.v = Math.max(3.5, b.v - h * 9); b.s += b.v * h; b.x += (center(b.s) - b.x) * h * 1.5; b.y = height(b.x, b.s); return; }
+    if (b.dead) { b.v = Math.max(3.5, b.v - h * 9); b.s += b.v * h; b.x += (center(b.s) - b.x) * h * 1.5; b.y = height(b.x, b.s); this.track(0); return; }
     // Steuern
     if (this.mode === 'title') { const n = w.laneAt(b.s + 3); if (n) this.tu += clamp(n.u - this.tu, -5 * h, 5 * h); } else if (this.auto) { const n = w.laneAt(b.s + 1); if (n) { this.tu = n.u; if (this.auto > 1) for (const m of w.patches) if (!m.t && m.full > .5 && m.s > b.s + 2 && m.s < n.s - 6) { this.tu = clamp(m.x - center(m.s), n.u - 3, n.u + 3); break; } } }
-    if (this.dir) this.tu = clamp(u + this.dir * 4.6, -W - 1.5, W + 1.5);
+    if (this.dir) this.tu = clamp(u + this.dir * 4.6, -EDGE, EDGE);
     const grip = b.ground ? mix(1, .28, b.ice) : .4, vmax = 9 + b.v * .32, want = clamp((this.tu - u) * 7, -vmax, vmax); b.vx += (want - b.vx) * Math.min(1, h * 11 * grip / (1 + b.r * .18));
     const e = Math.abs(u) - W; if (e > -.2) b.vx -= Math.sign(u) * (e + .2) * 22 * h; // die Böschung drückt zurück
     const powder = smooth(6.4, 8.6, Math.abs(u)); b.v += (this.cruise * (1 - powder * .1) * (1 + b.ice * .08) - b.v) * Math.min(1, h * (b.v < this.cruise ? .75 : .5));
@@ -74,7 +74,7 @@ export class Game {
     const fall = clamp((height(x1, s1 + 1) - height(x1, s1 - 1)) / 2 * b.v, -9, 4); // Neigung mal Tempo: Sprünge zählen ab Hang
     if (this.onRamp && b.ground && s1 > this.onRamp.s + 2.5 && !this.onRamp.used) { this.onRamp.used = 1; b.vy = fall + 10.2; b.ground = false; y += .12; this.a.jump(); this.powder(x1, g1, s1, 14, .5, 4); }
     b.gy = height(x1, s1); if (this.onRamp && b.ground) b.gy = g1; b.y = y; b.s = s1; b.x = x1;
-    this.buf -= h; if (this.buf > 0 && (b.ground || b.air < .09)) { this.buf = 0; b.vy = fall + 8.2; b.ground = false; b.air = 1; b.y += .03; b.sqv += 2.2; this.a.jump(); this.powder(b.x, b.y, b.s, 7, .3 + b.r * .3, 2.5); }
+    this.buf -= h; if (this.buf > 0 && (b.ground || b.air < .09)) { this.buf = 0; b.vy = Math.max(b.vy, fall + 8.2); b.ground = false; b.air = 1; b.y += .03; b.sqv += 2.2; this.a.jump(); this.powder(b.x, b.y, b.s, 7, .3 + b.r * .3, 2.5); }
     b.inv -= h; b.sqv += (1 - b.sq) * 260 * h - b.sqv * 13 * h; b.sq = clamp(b.sq + b.sqv * h, .62, 1.3);
     // Rollen
     const ax = norm([-b.v, 0, -b.vx * 1]), sp = Math.hypot(b.v, b.vx) * h / Math.max(b.rv, .2) * (b.ground ? 1 : .8); b.q = qNorm(qMul(qAxis(ax[0], 0, ax[2], sp), b.q));
@@ -87,9 +87,16 @@ export class Game {
       if (o.gate && ds < 0 && !o.done) { o.done = 1; if (play && Math.abs(b.x - center(o.s) - o.gate.u) < 2.3) { b.r = Math.min(RMAX, b.r + .035); this.a.chime(o.gate.i); this.ui.buzz(8); this.glow = 1; } }
       if (b.y - o.y > o.h) continue; const R = b.r * .82; let hit; if (K.hl) { const q = Math.max(Math.abs(dx) - K.hl, 0); hit = q * q + ds * ds < (R + o.r) * (R + o.r); } else hit = dx * dx + ds * ds < (R + o.r) * (R + o.r); if (hit) { this.touch(o); if (b.dead) return; } }
     // Spur und Pulverfahne
-    const row = Math.floor(b.s * 8), t = this.r; for (let i = Math.max(this.row + 1, row - 60); i <= row; i++) t.trailRow(((i % 1024) + 1024) % 1024, b.x - center(b.s), b.rv * .62, b.ground ? 1 - b.ice * .9 : 0); this.row = row;
+    const t = this.r; this.track(b.ground ? 1 - b.ice * .9 : 0);
     this.spray = (this.spray || 0) + moved * (b.ground ? (1.1 + powder * 3 + Math.abs(b.vx) * .16) * [.35, .7, 1.2, 1.9][t.t] : 0);
     while (this.spray > 1) { this.spray--; const sd = rnd() < .5 ? -1 : 1; this.emit(b.x + sd * b.rv * rnd(.2, .6), b.y + .05, b.s - b.rv * .4, sd * rnd(.3, 1.6) - b.vx * .15, rnd(.6, 2.2) + powder, b.v * rnd(.35, .7), rnd(.35, .9), rnd(.14, .34) * (.6 + b.rv), 0, .4 + powder * .3); }
+  }
+
+  /** Spur in den Schnee schreiben; zwischen zwei Rechenschritten wird überblendet, damit sie glatt bleibt. */
+  track(depth) {
+    const b = this.b, f = b.s * 8, row = Math.floor(f), u = b.x - center(b.s), f0 = this.tf ?? f, u0 = this.tx ?? u, w = Math.max(b.rv * .62, .05);
+    for (let i = Math.max(this.row + 1, row - 60); i <= row; i++) this.r.trailRow(((i % 1024) + 1024) % 1024, mix(u0, u, f > f0 ? clamp((i + .5 - f0) / (f - f0), 0, 1) : 1), w, depth);
+    this.row = row; this.tf = f; this.tx = u;
   }
 
   things(h) {
@@ -101,7 +108,7 @@ export class Game {
       if (e.mode === 2) { e.life -= h; const o = qRot(b.q, e.off); e.x = b.x + o[0] * b.rv * .9; e.y = b.y + b.rv + o[1] * b.rv * .9; e.s = b.s - o[2] * b.rv * .9; e.q = qMul(b.q, e.rq); if (e.life < 0) { this.stick.splice(this.stick.indexOf(e), 1); this.toss(e, Math.sign(o[0]) || 1); e.y += .5; } continue; }
       if (e.vs || e.walk) {
         if (e.s - b.s > 130) continue; e.s += e.vs * h; let u = e.x - center(e.s - e.vs * h), tilt = 0;
-        if (e.weave) { e.ph += h * e.weave; const nu = clamp(e.u0 + Math.sin(e.ph) * 2.2, -8, 8); tilt = -(nu - u) / Math.max(h, .004) * .06; u = nu; } if (e.walk) { u += e.walk * h; if (Math.abs(u) > 8) e.walk *= -1; e.ph += h * 7; }
+        if (e.weave) { e.ph += h * e.weave; const nu = clamp(e.u0 + Math.sin(e.ph) * 2.2, -8, 8); tilt = -(nu - u) / Math.max(h, .004) * .06; u = nu; } if (e.walk) { u += e.walk * h; if (Math.abs(u) > 8) e.walk = -Math.sign(u) * Math.abs(e.walk); e.ph += h * 7; }
         e.x = center(e.s) + u; e.y = height(e.x, e.s); const y = yaw(e); e.q = qMul(qMul(qAxis(0, 1, 0, y + (e.weave ? -tilt * 1.2 : e.face ? Math.PI : e.walk > 0 ? -1.2 : 1.2)), qAxis(1, 0, 0, (e.face ? -1 : 1) * Math.atan2(height(e.x, e.s + 1) - height(e.x, e.s - 1), 2) * (e.walk ? 0 : 1))), qAxis(0, 0, 1, clamp(tilt, -.4, .4)));
         if (e.k === 'skier' && e.s - b.s < 60 && rnd() < h * 14) this.emit(e.x, e.y + .05, e.s - .6, rnd(-.8, .8), rnd(.3, 1), e.vs * .5, .7, .28, 0, .35);
       } else if (!e.q) e.q = ID;

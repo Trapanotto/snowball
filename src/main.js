@@ -2,7 +2,7 @@ import { Renderer } from './render.js';
 import { Quality, store } from './quality.js';
 import { Game, R0, RMIN } from './game.js';
 import { Audio } from './audio.js';
-import { W, center, height } from './terrain.js';
+import { W, EDGE, center, height } from './terrain.js';
 import { clamp } from './math.js';
 const $ = id => document.getElementById(id), root = document.documentElement, de = /^de/i.test(navigator.language || 'de'); root.lang = de ? 'de' : 'en';
 const T = de ? { go: 'Tippen zum Werfen', how: ['Ziehen lenkt, Tippen springt', 'Maus oder Pfeile lenken, Klick oder Leertaste springt'], best: 'Rekord', fresh: 'Neuer Rekord', again: 'Tippen für den nächsten Wurf', pause: 'Pause', no: 'Dieses Spiel braucht WebGL 2. Bitte den Browser aktualisieren.', sound: 'Ton', back: 'Weiter' } : { go: 'Tap to throw', how: ['Drag to steer, tap to jump', 'Mouse or arrows steer, click or space jumps'], best: 'Best', fresh: 'New best', again: 'Tap to throw again', pause: 'Paused', no: 'This game needs WebGL 2. Please update your browser.', sound: 'Sound', back: 'Resume' };
@@ -33,19 +33,19 @@ function boot() {
   const setTouch = e => { const t = e.pointerType !== 'mouse'; if (t !== touch) { touch = t; if (game.mode === 'title') title(); } };
   canvas.addEventListener('pointerdown', e => {
     e.preventDefault(); setTouch(e); if (e.pointerType === 'mouse') { if (e.button === 0) act(); return; }
-    if (game.mode !== 'play' || paused) { act(); if (game.mode === 'play') drag = { id: e.pointerId, x: e.clientX, y: e.clientY, u: game.tu, t: 0, moved: true, sx: e.clientX, sy: e.clientY, st: performance.now() }; return; }
+    if (game.mode !== 'play' || paused) { act(); if (game.mode === 'play') drag = { id: e.pointerId, x: e.clientX, y: e.clientY, u: game.tu, t: 0, moved: true, sx: e.clientX, sy: e.clientY, st: e.timeStamp }; return; }
     if (drag) { game.jump(); return; } // zweiter Finger springt
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, u: game.tu, t: performance.now(), moved: false, sx: e.clientX, sy: e.clientY, st: performance.now() }; try { canvas.setPointerCapture(e.pointerId); } catch { /* Finger schon weg */ }
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, u: game.tu, t: e.timeStamp, moved: false, sx: e.clientX, sy: e.clientY, st: e.timeStamp }; try { canvas.setPointerCapture(e.pointerId); } catch { /* Finger schon weg */ }
   });
   addEventListener('pointermove', e => {
     if (e.pointerType === 'mouse') { if (game.mode === 'play' && !paused && !keys.size) game.steer((e.clientX / innerWidth - .5) * 2.3 * W); return; }
     if (!drag || drag.id !== e.pointerId) return; const dx = e.clientX - drag.x; if (Math.abs(dx) > 9 || Math.abs(e.clientY - drag.y) > 14) drag.moved = true;
-    const u = drag.u + dx / span() * W * 2; game.steer(u); if (Math.abs(u) > W + 1.5) { drag.u = game.tu; drag.x = e.clientX; } // am Rand nachführen, damit Umkehren sofort wirkt
+    const u = drag.u + dx / span() * W * 2; game.steer(u); if (Math.abs(u) > EDGE) { drag.u = game.tu; drag.x = e.clientX; } // am Rand nachführen, damit Umkehren sofort wirkt
     // Wischen: gemessen an einem Punkt, der dem Finger langsam folgt. Langsames Abdriften löst so keinen Sprung aus
-    const n = performance.now(), k = 1 - Math.exp((drag.st - n) / 150), vx = e.clientX - drag.sx, vy = e.clientY - drag.sy; drag.st = n;
+    const n = e.timeStamp, k = 1 - Math.exp((drag.st - n) / 150), vx = e.clientX - drag.sx, vy = e.clientY - drag.sy; drag.st = n;
     if (vy < -40 && -vy > Math.abs(vx) * 1.2 && !drag.up) { drag.up = drag.moved = true; game.jump(); } if (vy > -10) drag.up = false; drag.sx += vx * k; drag.sy += vy * k;
   });
-  const lift = e => { if (!drag || drag.id !== e.pointerId) return; if (!drag.moved && e.type === 'pointerup' && performance.now() - drag.t < 260) game.jump(); drag = null; };
+  const lift = e => { if (!drag || drag.id !== e.pointerId) return; if (!drag.moved && e.type === 'pointerup' && e.timeStamp - drag.t < 260) game.jump(); drag = null; };
   const wake = () => { if (!paused && !document.hidden && audio.a) audio.start(); }; for (const n of ['pointerup', 'touchend', 'click']) addEventListener(n, wake); // iOS gibt den Ton erst beim Loslassen frei
   addEventListener('pointerup', lift); addEventListener('pointercancel', lift); addEventListener('contextmenu', e => e.preventDefault());
   const KEY = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 }, dir = () => { let d = 0; for (const k of keys) d += KEY[k]; game.dir = Math.sign(d); };

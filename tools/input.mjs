@@ -12,7 +12,7 @@ try { for (const touch of process.argv[2] === 'touch' ? [true] : process.argv[2]
   if (touch) { await T('touchStart', [200, 600, 1]); await T('touchEnd'); } else await p.mouse.click(450, 300);
   ok('Wurf startet', await wait("__g.game.mode==='play'")); await g('__g.game.touch=()=>{}'); await wait('__g.game.b.ground');
   if (touch) {
-    await T('touchStart', [200, 600, 1]); for (let i = 1; i <= 8; i++) { await T('touchMove', [200 + i * 14, 600, 1]); await nap(16); } ok('Ziehen rechts', await wait('__g.game.tu>4'), await g('__g.game.tu'));
+    const u0 = await g('__g.game.tu=0'); await T('touchStart', [200, 600, 1]); for (let i = 1; i <= 8; i++) { await T('touchMove', [200 + i * 14, 600, 1]); await nap(16); } ok('Ziehen rechts', await wait('__g.game.tu>4'), await g('__g.game.tu'));
     await T('touchStart', [250, 600, 1], [80, 500, 2]); ok('Zweiter Finger springt', await wait('!__g.game.b.ground')); await T('touchEnd'); ok('Finger weg', true); ok('Gelandet', await wait('__g.game.b.ground'), await g('JSON.stringify([__g.game.b.y,__g.game.b.vy,__g.game.mode,__g.paused])'));
     await T('touchStart', [200, 600, 1]); await T('touchEnd'); ok('Tippen springt', await wait('!__g.game.b.ground&&__g.game.b.vy>0'));
   } else {

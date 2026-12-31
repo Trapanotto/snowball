@@ -3,6 +3,7 @@
 // x = quer, s = zurückgelegte Strecke. Weltachse z = -s.
 const { sin, abs, min, max } = Math, TAU = Math.PI * 2;
 export const W = 9;            // halbe Breite der Bahn
+export const EDGE = W - .3;    // so weit lässt sich lenken: nie an den Hindernissen vorbei
 export const SLOPE = 0.18;
 const K = [.011, .023, .05, .021, .31, .006, .083, .19], P = [.4, 1.3, 0, 2, .7, 0, 1.1, 2.7];
 export const center = s => 12 * sin(K[0] * s + P[0]) + 6 * sin(K[1] * s + P[1]);

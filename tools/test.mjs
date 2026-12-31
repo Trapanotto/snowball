@@ -1,7 +1,7 @@
 // Prüft die gebaute Fassung (dist) in Edge: startet, sammelt Fehler, macht Bilder nach .cache/shots.
 // node tools/test.mjs [q=3] [size=1280x720] [at=0,700,1500] [mode=play|title] [out=name] [real=Sekunden: Echtzeit messen]
 import puppeteer from 'puppeteer-core'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
-const o = Object.fromEntries(process.argv.slice(2).map(a => a.split('='))), [w, h] = (o.size || '1280x720').split('x').map(Number), touch = o.touch === '1', name = o.out || 'q' + (o.q ?? 'auto');
+const o = Object.fromEntries(process.argv.slice(2).map(a => [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)])), [w, h] = (o.size || '1280x720').split('x').map(Number), touch = o.touch === '1', name = o.out || 'q' + (o.q ?? 'auto');
 const root = path.resolve(import.meta.dirname, '..'), dir = path.join(root, '.cache/shots'); fs.mkdirSync(dir, { recursive: true });
 const srv = http.createServer((q, r) => { r.setHeader('content-type', 'text/html; charset=utf-8'); r.end(fs.readFileSync(path.join(root, 'dist/index.html'))); }); await new Promise(r => srv.listen(0, '127.0.0.1', r));
 const url = o.url || `http://127.0.0.1:${srv.address().port}/`, kill = setTimeout(() => { console.log('ZEITLIMIT'); process.exit(3); }, 75000);
@@ -11,7 +11,7 @@ let bad = 0; try {
   await p.setViewport({ width: w, height: h, deviceScaleFactor: +(o.dpr || 1), isMobile: touch, hasTouch: touch }); await p.goto(url + '?test' + (o.q !== undefined ? '&q=' + o.q : ''));
   await p.waitForFunction('window.__t', { timeout: 30000, polling: 50 }); console.log('Start', Math.round(await p.evaluate('window.__t')), 'ms, Stufe', await p.evaluate('__g.Q.tier'), await p.evaluate("(()=>{const g=__g.ren.gl,e=g.getExtension('WEBGL_debug_renderer_info');return g.getParameter(e.UNMASKED_RENDERER_WEBGL)})()"));
   console.log('Phasen: Programm bereit, Shader fertig, Modelle fertig', JSON.stringify(await p.evaluate('window.__p')));
-  if (o.bot) { const r = await p.evaluate(`(${fs.readFileSync(path.join(root, 'tools/bot.js'), 'utf8').replace(/^\/\/.*$/gm, '').trim().replace(/;$/, '')})([${o.bot}])`); console.log(r.ms, 'ms'); r.out.forEach(x => console.log(JSON.stringify(x))); }
+  if (o.bot) { const r = await p.evaluate(`(${fs.readFileSync(path.join(root, 'tools/bot.js'), 'utf8').replace(/^\/\/.*$/gm, '').trim().replace(/;$/, '')})([${o.bot}], ${o.fps || 60})`); console.log(r.ms, 'ms'); r.out.forEach(x => console.log(JSON.stringify(x))); }
   if (o.eval) console.log(JSON.stringify(await p.evaluate(o.eval)));
   if (o.real) { await p.evaluate(() => { __g.act(); __g.game.auto = 2; }); const r = await p.evaluate(s => new Promise(f => { const a = []; let l = performance.now(), t0 = l; const k = n => { a.push(n - l); l = n; n - t0 > s * 1000 ? f(a) : requestAnimationFrame(k); }; requestAnimationFrame(k); }), +o.real); r.sort((x, y) => x - y); console.log('Bilder/s', (1000 / (r.reduce((a, b) => a + b) / r.length)).toFixed(1), 'Median', r[r.length >> 1].toFixed(1), '99%', r[r.length * .99 | 0].toFixed(1), 'max', r.at(-1).toFixed(1), JSON.stringify(await p.evaluate(() => ({ tier: __g.Q.tier, scale: __g.Q.scale, w: __g.ren.w, h: __g.ren.h, dist: __g.game.dist | 0, mode: __g.game.mode })))); }
   else if (o.at) for (const at of o.at.split(',').map(Number)) {
