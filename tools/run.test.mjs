@@ -50,3 +50,19 @@ test('Simulated runs reach the snowman, receive the bonus and continue',t=>{
     t.mock.restoreAll()
   }
 })
+test('The hut has a rideable deck and breakable tables, followed by a barn',()=>{
+  const g=createGame()
+  g.w.fill(880)
+  const deck=g.w.ents.find(e=>e.k==='terrace')
+  const table=g.w.ents.find(e=>e.k==='table')
+  const barn=g.w.ents.find(e=>e.k==='barn')
+  assert(deck.s<table.s && table.s<barn.s && barn.s<g.w.goal.s)
+  g.near=[deck]
+  g.floor(deck.x,deck.s)
+  assert(g.wood)
+  g.floor(deck.x-6,deck.s)
+  assert(!g.wood)
+  g.b.r=1
+  g.touch(table)
+  assert.equal(table.mode,1)
+})

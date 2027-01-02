@@ -128,6 +128,40 @@ function chair() {
 const cable = () => new Mesh().set([.12, .13, .15]).limb([0, 0, 0], [0, 0, -1], .035, .035, 4, false).pack();
 
 /** Name → { lods, piv (Beine, Arme, Ausschlag, Wind) }. Liste statt Sofortbau: der Start verteilt die Arbeit. */
+function terrace() {
+  const m=new Mesh()
+  for(let i=0;i<6;i++) {
+    m.set(i%2?WOOD:[.60,.44,.33],{wood:1})
+    m.box([0,-.15,(i-2.5)/3],[7,.54,.32])
+  }
+  return m.pack()
+}
+function table() {
+  const m=new Mesh().set(DARK,{wood:1})
+  for(const side of [-1,1]) {
+    for(const dir of [-1,1]) m.limb([.69*side,0,.56*dir],[.69*side,.79,-.19*dir],.07,.07,5)
+    m.box([.69*side,.35,0],[.12,.13,1.68])
+  }
+  m.set(WOOD,{wood:1,snow:.64})
+  for(const z of [-.7,.7]) m.box([0,.45,z],[2,.09,.32])
+  for(const z of [-.26,0,.26]) m.box([0,.84,z],[2,.11,.248])
+  return m.pack()
+}
+function barn() {
+  const m=new Mesh().set([.55,.21,.13],{wood:1})
+  for(const side of [-1,1]) {
+    for(let i=0;i<10;i++) m.box([side*5,2.45,(i-4.5)*.8],[.25,7,.78])
+    m.set(DARK,{wood:1}).box([side*4.8,3.5,0],[.32,.36,8.4])
+    m.set([.55,.21,.13],{wood:1})
+  }
+  for(const z of [-4,4]) m.set(DARK,{wood:1}).box([0,5.8,z],[10,.4,.32])
+  for(const side of [-1,1]) {
+    m.at([side*2.85,6.95,0],qAxis(0,0,1,-side*.39))
+    m.set(DARK,{wood:1}).box([0,0,0],[6.3,.26,9])
+    m.set(SNOW,{snow:1}).box([0,.22,0],[6.45,.31,9.2])
+  }
+  return m.pack()
+}
 function glove() {
   const m=new Mesh()
   m.set([.085,.124,.205]).limb([-.45,-1.1,.91],[-.065,-.28,.14],.32,.19,16)
@@ -144,7 +178,7 @@ function glove() {
   return m.pack()
 }
 export const MODELS = {
-  glove: {lods:[glove]},
+  glove: {lods:[glove]}, terrace:{lods:[terrace]}, table:{lods:[table]}, barn:{lods:[barn]},
   tree: { lods: [() => spruce(10, 2.55, 15, 11, 6, 5), () => spruce(10, 2.6, 8, 7, 2, 5), spruceFar], piv: [0, 0, 0, .0009] },
   rock: { lods: [() => rock(3, 11, [.42, .43, .47], .96), () => rock(1, 11, [.42, .43, .47], .96)] },
   rockB: { lods: [() => rock(3, 29, [.38, .4, .45], .96), () => rock(1, 29, [.38, .4, .45], .96)] },

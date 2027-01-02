@@ -5,7 +5,7 @@ import { center, height, W, EDGE, SLOPE } from './terrain.js';
 import { palette } from './sky.js';
 import { clamp, mix, smooth, rnd, pick, qAxis, qMul, qNorm, qRot, norm } from './math.js';
 export const R0 = .42, RMIN = .23, RMAX = 2.5;
-const G = 21, UP = [0, 1, 0], WOODY = { tree: 1, fence: 1, log: 1, gate: 1, lantern: 1 };
+const G = 21, UP = [0, 1, 0], WOODY = { table:1, tree: 1, fence: 1, log: 1, gate: 1, lantern: 1 };
 
 export class Game {
   constructor(ren, audio, ui) {
@@ -64,14 +64,23 @@ export class Game {
       if (b.s-this.lapStart<160) b.r=Math.max(b.r,Math.min(loss,RMIN+.07))
     } const f = loss - b.r;
     this.powder(b.x, b.y + b.r, b.s + b.r, 26, .55 + b.r * .5, 5.5); this.chunks(b.x, b.y + b.r, b.s, 8 + f * 22, .3 + loss * .5, 5);
-    if (living || e.k === 'snowman' || e.k === 'fence' || e.k === 'lantern') this.toss(e, side); else if (e.k === 'tree') { e.shake = 1; this.powder(e.x, e.y + e.h * .5, e.s, 12, .7, 2); }
+    if (living || e.k==='table' || e.k === 'snowman' || e.k === 'fence' || e.k === 'lantern') this.toss(e, side); else if (e.k === 'tree') { e.shake = 1; this.powder(e.x, e.y + e.h * .5, e.s, 12, .7, 2); }
     b.v *= e.k === 'hut' || e.k === 'groomer' ? .35 : .55; b.vx = -side * (5 + b.v * .15); this.tu = clamp(b.x - center(b.s) - side * (e.r + b.r + 1), -EDGE, EDGE); b.vy = Math.max(b.vy, 4); b.ground = false; b.inv = 1.05;
     this.shake = .7; this.hitT = 1; if (play) this.slow = .09; this.a.hit('thud',1); this.ui.buzz(45); if (play && b.r < RMIN) this.die();
   }
   die() { const b = this.b; this.mode = 'over'; b.dead = true; this.over = 0; this.powder(b.x, b.y + .3, b.s, 60, .8, 7); this.chunks(b.x, b.y + .3, b.s, 26, .5, 7); b.r = 0; for (const e of this.stick) this.toss(e, 1); this.stick.length = 0; this.a.hit('end',1); this.ui.over(this.dist); }
 
   /** Boden samt Rampen. */
-  floor(x, s) { let y = height(x, s), on = null; for (const e of this.near) if (e.k === 'ramp') { const d = s - e.s, dx = x - (e.x + (center(s) - center(e.s))); if (d > -3 && d < 3 && Math.abs(dx) < 2.5) { const t = (d + 3) / 6, h = 1.38 * t * t * .75 + 1.38 * .25 * t; y += h; on = e; } } this.onRamp = on; return y; }
+  floor(x, s) { let y = height(x, s), on = null;
+    this.wood=false
+    for(const e of this.near) {
+      if(e.k==='terrace' && Math.abs(s-e.s)<=1 && Math.abs(x-e.x)<=3.5) {
+        y+=.12
+        this.wood=true
+        break
+      }
+    }
+     for (const e of this.near) if (e.k === 'ramp') { const d = s - e.s, dx = x - (e.x + (center(s) - center(e.s))); if (d > -3 && d < 3 && Math.abs(dx) < 2.5) { const t = (d + 3) / 6, h = 1.38 * t * t * .75 + 1.38 * .25 * t; y += h; on = e; } } this.onRamp = on; return y; }
 
   step(h) {
     const b = this.b, w = this.w, play = this.mode === 'play', c0 = center(b.s), u = b.x - c0;
@@ -101,7 +110,7 @@ export class Game {
     b.ice += (ice - b.ice) * Math.min(1, h * 9);
     if(play && ice && !this.iceTip) { this.ui.tip?.('ice'); this.iceTip=true }
     if(play && b.r>.68 && !this.growTip) { this.ui.tip?.('grow'); this.growTip=true }
-    if (play) { if (b.ground) b.r += moved * (ice ? -.0045 * b.r : mix(.0007-.00027*Math.min(w.lap,4), .0034, powder) / (1 + b.r) - .0011 * b.r * b.r); b.r = clamp(b.r, 0, RMAX); this.dist = b.s - this.start+this.bonus;
+    if (play) { if (b.ground) b.r += moved * (this.wood ? -.003 : ice ? -.0045 * b.r : mix(.0007-.00027*Math.min(w.lap,4), .0034, powder) / (1 + b.r) - .0011 * b.r * b.r); b.r = clamp(b.r, 0, RMAX); this.dist = b.s - this.start+this.bonus;
       this.maxR=Math.max(this.maxR,b.r)
       this.flight=b.ground?0:this.flight+h
       if(!(this.catchTime>0)) this.maxAir=Math.max(this.maxAir,this.flight);
@@ -111,7 +120,7 @@ export class Game {
       if (o.gate && ds < 0 && !o.done) { o.done = 1; if (play && Math.abs(b.x - center(o.s) - o.gate.u) < 2.3) { b.r = Math.min(RMAX, b.r + .035); this.a.hit('gate'); this.ui.buzz(8); this.glow = 1; } }
       if (b.y - o.y > o.h) continue; const R = b.r * .82; let hit; if (K.hl) { const q = Math.max(Math.abs(dx) - K.hl, 0); hit = q * q + ds * ds < (R + o.r) * (R + o.r); } else hit = dx * dx + ds * ds < (R + o.r) * (R + o.r); if (hit) { this.touch(o); if (b.dead) return; } }
     // Spur und Pulverfahne
-    const t = this.r; this.track(b.ground ? 1 - b.ice * .9 : 0);
+    const t = this.r; this.track(b.ground && !this.wood ? 1 - b.ice * .9 : 0);
     this.spray = (this.spray || 0) + moved * (b.ground ? (1.1 + powder * 3 + Math.abs(b.vx) * .16) * [.35, .7, 1.2, 1.9][t.t] : 0);
     while (this.spray > 1) { this.spray--; const sd = rnd() < .5 ? -1 : 1; this.emit(b.x + sd * b.rv * rnd(.2, .6), b.y + .05, b.s - b.rv * .4, sd * rnd(.3, 1.6) - b.vx * .15, rnd(.6, 2.2) + powder, b.v * rnd(.35, .7), rnd(.35, .9), rnd(.14, .34) * (.6 + b.rv), 0, .4 + powder * .3); }
   }
@@ -201,7 +210,7 @@ export class Game {
     b.rv += (b.r - b.rv) * Math.min(1, dt * 9); this.shake = Math.max(0, this.shake - dt * 1.9); this.hitT = Math.max(0, this.hitT - dt * 2.4); this.glow = Math.max(0, (this.glow || 0) - dt * 2.5);
     w.fill(b.s + (this.r.q?.far || 300) + 30); w.prune(this.c.s);
     const machine=w.ents.find(e=>e.k==='groomer' && !e.mode && Math.abs(e.s-b.s)<40)
-    this.a.update(dt,{groomer:machine?{d:Math.abs(machine.s-b.s)}:null,speed:b.dead?0:b.v,r:b.rv,grounded:b.ground,kind:b.ice>.5?'ice':'snow',steer:b.vx/12});
+    this.a.update(dt,{groomer:machine?{d:Math.abs(machine.s-b.s)}:null,speed:b.dead?0:b.v,r:b.rv,grounded:b.ground,kind:this.wood?'wood':b.ice>.5?'ice':'snow',steer:b.vx/12});
     // Kamera
     const c = this.c, tall = innerHeight > innerWidth, R = b.dead ? .5 : b.rv, k = f => 1 - Math.exp(-dt * f), D = (tall ? 6.6 : 5.2) + R * (tall ? 4.6 : 3.7), H = (tall ? 3.1 : 2.15) + R * (tall ? 2.5 : 1.9);
     c.d += (D - c.d) * k(2.5); c.h = c.h === undefined ? H : c.h + (H - c.h) * k(2.5); c.s = b.s - c.d; const u = b.x - center(b.s), tx = center(c.s) + u * .8; c.x += (tx - c.x) * k(10); const gy = Math.max(height(c.x, c.s) + c.h, height(c.x, c.s + 2) + .8, Math.max(b.y - height(b.x, b.s), 0) * .7 + height(c.x, c.s) + c.h); c.y += (gy - c.y) * k(12); if (Math.abs(c.y - gy) > 6) c.y = gy;
@@ -220,7 +229,7 @@ export class Game {
     const [l0, l1] = q.lod; for (const e of w.decor) { if (e.p > q.decor) continue; const d = e.s - s0; if (d > far || d < -c.d - 6) continue; const k = e.k * smooth(far, far * .82, d); if (k < .05) continue; r.add('tree', d < l0 ? 0 : d < l1 ? 1 : 2, e.x, e.y - y0, -d, e.kx * k / e.k, k, e.kx * k / e.k, e.q, e.c, e.c, e.c, e.ph); }
     let nl = 0; const L = this.lamps; L.fill(0); let g = 0; const near = [];
     for (const e of w.ents) {
-      const d = e.s - s0; if (d > far || (d < -c.d - 10 && !e.end) || e.gone) continue; let k = smooth(far, far * .85, d) * (e.fade ? e.fade : 1); if (e.mode === 1) k *= clamp(e.life * 2.5, 0, 1); if (k < .02) continue; const y = e.y - y0; let Q = e.q || ID;
+      const d = e.s - s0; if (e.invisible || d > far || (d < -c.d - 10 && !e.end) || e.gone) continue; let k = smooth(far, far * .85, d) * (e.fade ? e.fade : 1); if (e.mode === 1) k *= clamp(e.life * 2.5, 0, 1); if (k < .02) continue; const y = e.y - y0; let Q = e.q || ID;
       if (e.shake) Q = qMul(qAxis(0, 0, 1, Math.sin(t * 38) * e.shake * .07), Q); const name = e.m || e.k, lod = name === 'tree' ? (d < l0 ? 0 : d < l1 ? 1 : 2) : name[0] === 'r' && name[1] === 'o' ? (d < l0 + 30 && r.t > 0 ? 0 : 1) : 0;
       r.add(name, lod, e.x, y, -d, e.sx * (e.k === 'cable' ? 1 : k), e.sy * (e.k === 'cable' ? 1 : k), e.k === 'cable' ? e.sz : e.sz * k, Q, e.t[0], e.t[1], e.t[2], e.k === 'skier' ? e.ph * 1.6 : e.ph);
       if (e.k === 'lantern' && !e.mode) near.push([d, e.x, y + 3.3, -d, 13]); else if (e.k === 'hut') { const o = qRot(e.q, [0, 2.4, 7]); near.push([d, e.x + o[0], y + o[1], -d + o[2], 17]); } else if (e.k === 'groomer' && !e.mode) { near.push([d, e.x, y + 1.5, -d + 7, 15]); if (P.lamp > .2) for (const x of [-.75, .75]) this.sprite(e.x + x, y + 2.62, -d + 1.6, .9, 1, 3); }

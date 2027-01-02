@@ -3,6 +3,8 @@ import { center, height, W, SLOPE } from './terrain.js';
 import { rnd, pick, clamp, qAxis, qMul, mix } from './math.js';
 /** thr: ab diesem Radius räumt der Ball es ab. r: Trefferradius, h: Höhe, dmg: verbleibender Anteil des Radius nach einem Treffer. */
 export const KIND = {
+  table: {thr:.68,r:.72,hl:.62,h:.92,dmg:.76},
+  pillar: {thr:99,r:.2,h:6,dmg:.62},
   tree: { thr: 1.75, r: .75, h: 9, dmg: .6 }, rock: { thr: 1.15, r: .8, h: .9, dmg: .66 }, fence: { thr: .62, r: .1, hl: 1.75, h: 1.05, dmg: .78 }, log: { thr: .85, r: .3, hl: 1.85, h: .72, dmg: .72 },
   snowman: { thr: .5, r: .62, h: 2.3, dmg: .82 }, skier: { thr: .45, r: .45, h: 1.7, dmg: .85 }, bear: { thr: 1.15, r: .85, h: 1.6, dmg: .66 }, groomer: { thr: 2.1, r: 1.3, hl: 1.7, h: 2.6, dmg: .55 },
   lantern: { thr: .55, r: .16, h: 3.4, dmg: .82 }, gate: { thr: 0, r: .1, hl: .6, h: 1.6, dmg: 1 }, hut: { thr: 99, r: 2.6, hl: 1.9, h: 7, dmg: .5 }, ramp: {}, pylon: { thr: 99, r: .5, h: 9, dmg: .6 },
@@ -35,6 +37,19 @@ export class World {
     this.left=z.length
     this.lampS=this.next
     const s=this.next
+    if(z.name==='huette') {
+      for(let i=0;i<10;i++){
+        const at=s+14+i*2
+        this.put('terrace',at,5,{q:pitch(at,center(at)+5)})
+        if(i===2||i===7) this.put('table',at,5.8,{y:height(center(at)+5.8,at)+.12})
+      }
+    }
+    if(z.name==='scheune') {
+      const at=s+13
+      this.put('barn',at,0,{deco:1,q:qAxis(0,1,0,yawAt(at))})
+      for(const side of [-1,1]) for(let i=-4;i<=4;i++)
+        this.put('pillar',at+i,side*5,{invisible:true})
+    }
     if (z.name==='groomer') this.put('groomer',s+47,-5,{vs:-2.6,q:null,face:1})
     if (z.name==='wald') this.put('bear',s+40,5,{vs:0,walk:-1.2,q:null})
     if (z.name==='schanze'||z.name==='scheune') {
@@ -99,7 +114,10 @@ export class World {
       const gap = mix(24,16,dif)*rnd(.95,1.05), z=this.zone.id
       const offset = this.zone.length-this.left
       const jump = ['schanze','scheune'].includes(this.zone.name)
-      if(!jump || offset>65) this.row(this.next,dif,gap)
+      if(this.zone.name==='huette' && offset<40) {
+        this.u=-1.5
+        this.lane.push({s:this.next,u:this.u})
+      } else if(!jump || offset>65) this.row(this.next,dif,gap)
       if (z === 'dorf' || z === 'piste' || z === 'park') while (this.lampS < this.next + gap) { const g = Math.round(this.lampS / 24) % 2 ? 1 : -1; this.put('lantern', this.lampS, g * 9.6, {}); this.lampS += z === 'dorf' ? 17 : 34; }
       const step=Math.min(gap,this.left); this.next+=step; this.left-=step;
     }
