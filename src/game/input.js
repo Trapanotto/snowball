@@ -9,7 +9,7 @@ export class Input {
     this.touch = null; this.pads = true; this.any = null; // any: called on every real user action, browsers only allow sound after one
 
     addEventListener('keydown', e => {
-      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return; this.k.add(e.code);
+      if (e.target.tagName === 'BUTTON' || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return; this.k.add(e.code);
       if (HOP.includes(e.code)) { this.hop = this.go = true; e.preventDefault(); }
       if (e.code === 'KeyP' || e.code === 'Escape') this.pauseHit = true;
       if (e.code === 'KeyM') this.muteHit = true;

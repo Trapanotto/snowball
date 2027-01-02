@@ -1,13 +1,14 @@
 {
   "name": "snowball",
   "private": true,
-  "version": "1.0.0",
+  "version": "3.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite --port 5199",
     "build": "vite build",
     "preview": "vite preview --port 5198",
-    "page": "vite build && node tools/page.mjs"
+    "page": "vite build && node tools/page.mjs",
+    "test": "node --test tools/run.test.mjs"
   },
   "dependencies": {
     "three": "^0.188.0"

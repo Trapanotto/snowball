@@ -1,12 +1,70 @@
 <!doctype html>
-<html lang="de">
+<html lang="de" data-m="load">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="description" content="Ein Schneeball rollt ins Tal. Wie weit kommst du?">
+<meta name="theme-color" content="#1a2a4c">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Snowball</title>
-<!-- Software and photographs by others: licenses.txt -->
-<link rel="icon" href="data:,">
-<style>html,body{margin:0;height:100%;background:#0d2747;overflow:hidden;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none}canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}</style>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231a2a4c'/><circle cx='16' cy='16' r='9' fill='%23fff'/></svg>">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#1a2a4c;color:#fff;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;font:400 16px/1.4 ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .5s}
+.on #c{opacity:1}
+#hud,#mid{position:fixed;left:0;right:0;pointer-events:none;text-align:center;text-shadow:0 1px 14px #0a1734aa,0 0 3px #0a173466;transition:opacity .3s;opacity:0}
+#hud{top:calc(env(safe-area-inset-top) + 14px)}
+#d{font-size:34px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+#bar{width:84px;height:4px;margin:9px auto 0;border-radius:2px;background:#fff4;overflow:hidden;box-shadow:0 0 8px #0a173455}
+#s{height:100%;border-radius:2px;background:#fff;transform-origin:0 0;transform:scaleX(.1);transition:background .2s}
+.low #s{background:#ff8a4c}
+[data-m=play] #hud{opacity:1}
+#mid{top:17%;padding:0 24px}
+[data-m=load] #mid,[data-m=title] #mid,[data-m=over] #mid,[data-m=pause] #mid{opacity:1}
+#t1{margin:0;font-size:clamp(46px,13vmin,104px);font-weight:700;letter-spacing:-.035em;line-height:1.05;font-variant-numeric:tabular-nums}
+
+#t2{margin:10px 0 0;font-size:20px;font-weight:500}
+#t3{margin:4px 0 0;font-size:15px;opacity:.82}
+nav{position:fixed;top:calc(env(safe-area-inset-top) + 4px);right:calc(env(safe-area-inset-right) + 4px);display:flex}
+button{width:48px;height:48px;padding:12px;border:0;border-radius:50%;background:none;color:#fff;opacity:.75;cursor:pointer;filter:drop-shadow(0 0 4px #0a173488)}
+button:hover{opacity:1}button:focus-visible{outline:2px solid #fff;outline-offset:-6px;opacity:1}
+svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#pau{display:none}[data-m=play] #pau,[data-m=pause] #pau{display:block}[data-m=play] #snd{display:none}
+[data-m=pause] #pau .a,#pau .b,#snd[aria-pressed=false] .a,#snd[aria-pressed=true] .b{display:none}[data-m=pause] #pau .b{display:block}
+@media(max-height:460px){#mid{top:9%}#d{font-size:26px}}
+body{background:#132c48}
+[data-engine=ultra] body{background:url('/dusk.webp') center/cover no-repeat}
+body:after{content:"";position:fixed;inset:0;pointer-events:none;background:linear-gradient(#06163188,transparent 45%,transparent 60%,#04172f99);transition:opacity .35s}
+[data-m=play] body:after{opacity:0}
+nav,#mid,#hud,#prompt,#toast,#renderer{z-index:2}
+#mid{top:max(10%,54px)}
+#t1{font:italic 900 clamp(46px,11vmin,104px)/1 system-ui;letter-spacing:-.045em;padding-right:.08em}
+#t2,#t3{display:none}
+[data-m=over] #t2,[data-m=over] #t3,[data-m=pause] #t2,[data-m=pause] #t3{display:block}
+#prompt,#toast{pointer-events:none;position:fixed;bottom:calc(10% + env(safe-area-inset-bottom));left:5%;width:90%;text-align:center;text-shadow:0 2px 9px #03152d}
+#action,#hint{display:block}
+#action{font-size:clamp(18px,3vmin,26px);font-weight:650;letter-spacing:-.03em}
+#hint,#toast{font-size:clamp(13px,2vmin,16px);margin-top:5px}
+[data-m=play] #prompt,[data-m=play] #renderer,[data-m=pause] #renderer,[data-m=over] #renderer,[data-m=load] nav{display:none}
+#renderer{position:fixed;left:calc(10px + env(safe-area-inset-left));top:calc(6px + env(safe-area-inset-top));width:auto;height:44px;font:600 13px system-ui;opacity:.92}
+#renderer:before{content:'⇄';margin-right:6px}
+#veil{position:fixed;inset:0;pointer-events:none;background:#e4eefb;opacity:0;transition:opacity .45s}
+#veil.on{opacity:1}
+#d{font-size:26px;letter-spacing:-.04em}
+#d:after{content:' m';font-size:.65em}
+#bar{height:4px;margin-top:6px}
+#s{background:#baf5ff}
+#toast:not(:empty){background:#04172fb3;left:50%;transform:translateX(-50%);width:max-content;max-width:82%;padding:7px 14px;border-radius:24px}
+[data-m=load] #action{margin:auto;width:110px;height:3px;background:#ffffff40;border-radius:4px;overflow:hidden}
+[data-m=load] #action:before{content:"";display:block;height:100%;width:var(--progress,12%);background:white;transition:width .2s}
+@media(max-height:480px){#mid{top:7%}#t1{font-size:38px}#prompt{bottom:6%}}
+</style>
 </head>
-<body><canvas id="c"></canvas><script type="module" src="/src/main.js"></script></body>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="d">0</div><div id="bar"><div id="s"></div></div></div>
+<div id="veil"></div><main id="mid" aria-live="polite"><h1 id="t1">Snowball</h1><p id="t2"></p><p id="t3"></p></main><div id="prompt"><strong id="action"></strong><span id="hint"></span></div><div id="toast" role="status"></div><button hidden id="renderer"></button>
+<nav><button id="snd" type="button"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="a" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="b" d="m16 9.5 5 5m0-5-5 5"/></svg></button><button id="pau" type="button"><svg viewBox="0 0 24 24"><path class="a" d="M9 6v12M15 6v12"/><path class="b" d="M8 5.5v13l10-6.5z"/></svg></button></nav>
+<script type="module" src="/src/boot.js"></script>
+</body>
 </html>

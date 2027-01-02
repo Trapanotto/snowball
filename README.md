@@ -4,7 +4,14 @@ Ein geworfener Schneeball rollt durch die blaue Stunde ins Tal: Piste, Pistenbul
 
 **[Jetzt spielen](https://trapanotto.github.io/snowball/)**: direkt im Browser, ohne Installation.
 
-Gebaut mit three.js (WebGPU). Bäume, Figuren, Gebäude, Berge, Schnee und Geräusche entstehen aus eigenem Code. Nur fünf Oberflächen stammen aus Fotos. Das ganze Spiel lädt rund 8,5 MB und ist nach wenigen Sekunden spielbar.
+## Grafik und Ton
+
+Der Einstieg lädt genau eine Spielvariante. Auf Mobilgeräten und bei integrierter oder unbekannter Grafik startet die WebGL-2-Variante. Auf erkannten leistungsstarken Desktop-GPUs mit WebGPU startet Ultra. Oben links lässt sich die Auswahl auf dem Titelbild ändern. Der Browser speichert sie für den nächsten Besuch.
+
+- [Schnellstart](https://trapanotto.github.io/snowball/?q=fast) erzeugt die Modelle direkt im Browser. Vier Detailstufen regeln Auflösung, Baumdichte, Partikel und Schatten. Zum Testen fixiert `?q=0` bis `?q=3` eine Stufe.
+- [Ultra](https://trapanotto.github.io/snowball/?q=ultra) nutzt die detaillierte Landschaft und die animierten Figuren aus Version 1.0 mit three.js und WebGPU. Die Auflösung folgt der GPU-Zeit.
+- Die Varianten teilen Bedienkonzept, Rekord, Ergebnisanzeige und Ton. Die leichtere Strecke hat vereinfachte Gebäude, Figuren, Kollisionen und Sprünge. Die Fahrten sind deshalb nicht direkt vergleichbar.
+- Die Windschleife wurde mit Sound generiert. Web Audio erzeugt Rollgeräusche, Sprünge und Treffer zur Laufzeit. Der Wind wird erst mit der ersten Eingabe geladen.
 
 ## Auf dem eigenen Rechner starten
 
@@ -18,7 +25,7 @@ npm install
 npm run dev
 ```
 
-Danach <http://localhost:5199> öffnen. Nötig ist ein Browser mit WebGPU. Geprüft ist das Spiel in Microsoft Edge auf einem Mac mit M4-Chip; Chrome arbeitet mit derselben Technik. Safari (ab 26) und Firefox bringen WebGPU ebenfalls mit, sind aber nicht geprüft.
+Danach <http://localhost:5199> öffnen. Ein Browser mit WebGL 2 genügt für den Schnellstart. `npm test` prüft Rundenfolge, Kollisionsschutz, Neustart und simulierte Fahrten.
 
 Fertige Fassung bauen und ansehen:
 
@@ -38,8 +45,8 @@ Der Ordner `dist` läuft danach auf jedem Webserver, auch in einem Unterordner. 
 | --- | --- |
 | Leertaste, Klick oder Tippen | werfen, später hüpfen |
 | A / D, Pfeiltasten, Maus oder Finger | lenken |
-| P oder Esc | Pause |
-| M | Ton an / aus |
+| P, Esc oder Pausensymbol | Pause |
+| M oder Lautsprechersymbol | Ton an / aus |
 
 Ein Gamepad geht auch: Stick oder Steuerkreuz lenkt, jede der vier Tasten rechts wirft und hüpft, Start macht Pause.
 
@@ -55,6 +62,8 @@ Ein Gamepad geht auch: Stick oder Steuerkreuz lenkt, jede der vier Tasten rechts
 
 | Ordner | Inhalt |
 | --- | --- |
+| `src/boot.js` | Geräteauswahl und Wechsel zwischen den Varianten |
+| `src/fast` | WebGL 2, Modellbau, Runden, Physik und adaptive Grafik |
 | `src/core` | Renderer, Hochskalierung, Bewegungsunschärfe, Texturen, Modell-Lader |
 | `src/env` | Himmel, Licht, weiche Schatten, Berge |
 | `src/terrain` | Strecke, Schneeoberfläche, Spuren im Schnee |

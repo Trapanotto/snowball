@@ -15,7 +15,7 @@ const ROWS = {
 const free = (sec, q) => !(sec.brow || []).some(b => q > b - 3 && q < b + 40) && !sec.features.some(f => (f.type === 'kicker' && q > f.q0 - 12 && q < f.q1 + 40) || (f.type === 'heap' && q > f.q0 - 2 && q < f.q1 + 2)) && !(sec.meet && Math.abs(q - sec.meet) < 24) && !(sec.set || []).some(([k, a, , n]) => (k === 'slalom' && q > a - 4 && q < a + n * 9 + 3) || (k !== 'slalom' && Math.abs(q - a) < 5));
 
 export function gates(sec, W, R) {
-  const kinds = STYLE[sec.name], line = sec.line2 || sec.line; if (sec.film || !kinds || !line) return; const d = sec.diff ?? 0.4, wide = typeof sec.width === 'function' ? sec.width : () => sec.width, step = lerp(56, 30, smooth(0.35, 0.9, d)), half = lerp(4, 2.8, d); let g0 = null, q0 = 0; sec.fixed ||= [];
+  const kinds = STYLE[sec.name], line = sec.line2 || sec.line; if (sec.film || !kinds || !line) return; const d = sec.diff ?? 0.4, wide = typeof sec.width === 'function' ? sec.width : () => sec.width, step = lerp(52, 28, smooth(0.35, 0.9, d)), half = lerp(3.95, 2.45, d); let g0 = null, q0 = 0; sec.fixed ||= [];
   const put = (mod, kind, u, q, o) => { if (mod === 'tree') return void sec.fixed.push({ u, q, kind, scale: o.scale }); sec.at(q, () => W.prop(mod, kind, u, q, sec, o)); };
   for (let q = (sec.first ? 80 : 20) + R.range(0, 12); q < sec.length - 9; q += 2) {
     if (!free(sec, q)) continue; const w = wide(q), g = clamp(line(q), -w + 3, w - 3); if (g0 !== null && Math.abs(g - g0) > (q - q0) * 0.17) continue; // so far to the side in so short a time: nobody could make it

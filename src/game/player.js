@@ -10,7 +10,7 @@ export class Player {
   reset(pos, vel, r = R_START) { this.pos.copy(pos); this.vel.copy(vel); this.last.copy(pos); this.r = this.vis = r; this.grounded = false; this.air = 0; this.airY = pos.y; this.launch = 0; this.jumped = false; this.safe = 0; this.hopT = 0; this.kind = 'snow'; this.dead = false; this.steer = 0; this.free = false; this.surf = [0, 0, 1, 0]; this.speed = vel.length(); this.stamped = false; this.coyote = 0; this.bump = 0; this.growRate = 0; this.maxR = r; this.hopBuf = 0; this.stall = this.stalls = 0; this.wall = 0; this.deep = this.soft = 0; }
   emit(k, a) { this.on[k]?.(a); }
   /** what the snow gives, lap by lap. packed: growth per metre on the groomed run, enough in the first lap, later it is frozen hard and rubs snow off. fresh: how much is left of ordinary powder. The heaped patches keep feeding, from then on they decide. hard: how much a blow costs */
-  lap(n) { const k = smooth(0, 4, n); this.packed = n ? lerp(0.0007, -0.0012, k) : 0.00135; this.fresh = n ? lerp(0.8, 0.42, k) : 1; this.hard = n ? lerp(1.15, 2.2, k) : 1; }
+  lap(n) { const k = smooth(0, 4, n); this.packed = n ? lerp(0.0006, -0.00135, k) : 0.00135; this.fresh = n ? lerp(0.8, 0.42, k) : 1; this.hard = n ? lerp(1.2, 2.35, k) : 1; }
   /** target speed for the distance travelled so far */
   cruise() { const s = this.w.cur; return (12.2 + 11.5 * (1 - Math.exp(-this.dist / 4200)) + clamp(this.r) * 2.6) * (s?.pace ?? 1); }
   update(dt) {
